@@ -864,7 +864,7 @@ sub ConfigItemDelete {
         if ( $Kernel::OM->Get('Kernel::System::Main')->Require("Kernel::System::ITSMConfigItem::Name::$NameModule") ) {
 
             # create a backend object
-            my $NameModuleObject = $Kernel::OM->Get($NameModule);
+            my $NameModuleObject = $Kernel::OM->Get("Kernel::System::ITSMConfigItem::Name::$NameModule");
 
             if ( $NameModuleObject->can('ConfigItemNameDelete') ) {
                 $NameModuleObject->ConfigItemNameDelete(
