@@ -3,7 +3,7 @@
 # --
 # Copyright (C) 2019-2026 Rother OSS GmbH, https://otobo.io/
 # --
-# $origin: otobo - 75b86d2c4d90c5565e9d5fb96f0b1cf7e979cdec - Kernel/System/DynamicField/Driver/Lens.pm
+# $origin: otobo - 5adabc96db53783e717c6c02abd3cf9b5e31f55f - Kernel/System/DynamicField/Driver/Lens.pm
 # --
 # This program is free software: you can redistribute it and/or modify it under
 # the terms of the GNU General Public License as published by the Free Software
@@ -171,7 +171,7 @@ sub ValueSet {
 
             $LensDFConfig->{SetIndex} = $SetIndex;
 
-            # with param SetIndex, a single obect id is returned
+            # with param SetIndex, a single object id is returned
             # as we are already saving we trust, that the reference edit field has been validated
             my $ReferencedObjectID = $Self->_GetReferencedObjectID(
                 ObjectID               => $Param{ObjectID},
@@ -829,15 +829,17 @@ sub ImportExportPrepareConfig {
         }
     }
 
+    my $DynamicFieldObject = $Kernel::OM->Get('Kernel::System::DynamicField');
+
     my %Return;
     if ( $Param{Direction} eq 'Import' ) {
 
         # needed transformation: Name -> ID
-        my $AttributeDF = $Self->DynamicFieldGet(
+        my $AttributeDF = $DynamicFieldObject->DynamicFieldGet(
             Name => $Param{DynamicFieldConfig}{Config}{AttributeDF},
         );
         $Return{AttributeDF} = $AttributeDF->{ID};
-        my $ReferenceDF = $Self->DynamicFieldGet(
+        my $ReferenceDF = $DynamicFieldObject->DynamicFieldGet(
             Name => $Param{DynamicFieldConfig}{Config}{ReferenceDF},
         );
         $Return{ReferenceDF} = $ReferenceDF->{ID};
@@ -845,17 +847,54 @@ sub ImportExportPrepareConfig {
     elsif ( $Param{Direction} eq 'Export' ) {
 
         # needed transformation: ID -> Name
-        my $AttributeDF = $Self->DynamicFieldGet(
+        my $AttributeDF = $DynamicFieldObject->DynamicFieldGet(
             ID => $Param{DynamicFieldConfig}{Config}{AttributeDF},
         );
         $Return{AttributeDF} = $AttributeDF->{Name};
-        my $ReferenceDF = $Self->DynamicFieldGet(
+        my $ReferenceDF = $DynamicFieldObject->DynamicFieldGet(
             ID => $Param{DynamicFieldConfig}{Config}{ReferenceDF},
         );
         $Return{ReferenceDF} = $ReferenceDF->{Name};
     }
 
     return %Return;
+}
+
+sub FormCacheInitialize {
+    my ( $Self, %Param ) = @_;
+
+    for my $Needed (qw(DynamicFieldConfig FormID Object Value)) {
+        if ( !$Param{$Needed} ) {
+            $Kernel::OM->Get('Kernel::System::Log')->Log(
+                Priority => 'error',
+                Message  => "Need $Needed!",
+            );
+
+            return;
+        }
+    }
+    if ( !$Param{UserID} && !$Param{CustomerUserID} ) {
+        $Kernel::OM->Get('Kernel::System::Log')->Log(
+            Priority => 'error',
+            Message  => "Need UserID or CustomerUserID!",
+        );
+
+        return;
+    }
+
+    my $DynamicFieldBackendObject = $Kernel::OM->Get('Kernel::System::DynamicField::Backend');
+
+    my $AttributeDFConfig = $Self->_GetAttributeDFConfig(
+        LensDynamicFieldConfig => $Param{DynamicFieldConfig},
+    );
+
+    return $DynamicFieldBackendObject->FormCacheInitialize(
+        %Param,
+        DynamicFieldConfig => {
+            $AttributeDFConfig->%*,
+            Name => $Param{DynamicFieldConfig}{Name},
+        },
+    );
 }
 
 =head1 internal methods
