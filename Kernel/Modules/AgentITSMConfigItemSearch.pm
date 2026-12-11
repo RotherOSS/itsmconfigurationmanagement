@@ -37,6 +37,12 @@ sub new {
     my $Self = {%Param};
     bless( $Self, $Type );
 
+    # get form id
+    $Self->{FormID} = $Kernel::OM->Get('Kernel::System::Web::FormCache')->PrepareFormID(
+        ParamObject  => $Kernel::OM->Get('Kernel::System::Web::Request'),
+        LayoutObject => $Kernel::OM->Get('Kernel::Output::HTML::Layout'),
+    );
+
     return $Self;
 }
 
@@ -172,6 +178,15 @@ sub Run {
             $Definition->{DynamicFieldRef}->%*,
             %SetInnerFields,
         };
+
+        # populate all configured dynamic fields as ACL-visible
+        my %Visibility = map { ( "DynamicField_$_->{Name}" => 1 ) } values $Definition->{DynamicFieldRef}->%*;
+        $Kernel::OM->Get('Kernel::System::Cache')->Set(
+            Type  => 'HiddenFields',
+            Key   => $Self->{FormID},
+            Value => {%Visibility},
+            TTL   => 60 * 20,           # 20 min
+        );
 
         # load profiles string params
         if ( ( $Self->{Subaction} eq 'LoadProfile' && $Self->{Profile} ) || $Self->{TakeLastSearch} ) {
@@ -719,6 +734,7 @@ sub Run {
         $LayoutObject->Block(
             Name => 'AJAXContent',
             Data => {
+                FormID                 => $Self->{FormID},
                 ClassID                => $ClassID,
                 CurDeplStateOptionStrg => $CurDeplStateOptionStrg,
                 CurInciStateOptionStrg => $CurInciStateOptionStrg,
@@ -1118,6 +1134,15 @@ sub Run {
                 }
             }
         }
+
+        # delete hidden fields cache
+        $Kernel::OM->Get('Kernel::System::Cache')->Delete(
+            Type => 'HiddenFields',
+            Key  => $Self->{FormID},
+        );
+
+        # remove all form data
+        $Kernel::OM->Get('Kernel::System::Web::FormCache')->FormIDRemove( FormID => $Self->{FormID} );
 
         my %AttributeLookup;
 
