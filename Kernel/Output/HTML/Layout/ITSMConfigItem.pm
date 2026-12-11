@@ -2,7 +2,7 @@
 # OTOBO is a web-based ticketing system for service organisations.
 # --
 # Copyright (C) 2001-2020 OTRS AG, https://otrs.com/
-# Copyright (C) 2019-2025 Rother OSS GmbH, https://otobo.io/
+# Copyright (C) 2019-2026 Rother OSS GmbH, https://otobo.io/
 # --
 # This program is free software: you can redistribute it and/or modify it under
 # the terms of the GNU General Public License as published by the Free Software
@@ -415,9 +415,15 @@ sub ITSMConfigItemListShow {
     my $StartHit = $Kernel::OM->Get('Kernel::System::Web::Request')->GetParam( Param => 'StartHit' ) || 1;
 
     # get personal page shown count
+    my $PageShown;
     my $PageShownPreferencesKey = 'UserConfigItemOverview' . $View . 'PageShown';
-    my $PageShown               = $Self->{$PageShownPreferencesKey} || 10;
-    my $Group                   = 'ConfigItemOverview' . $View . 'PageShown';
+    if ( $Param{Frontend} eq 'Agent' ) {
+        $PageShown = $Self->{$PageShownPreferencesKey} || 10;
+    }
+    else {
+        $PageShown = $Backends->{$View} ? $Backends->{$View}->{PageShown} : 10;
+    }
+    my $Group = 'ConfigItemOverview' . $View . 'PageShown';
 
     # get data selection
     my %Data;
