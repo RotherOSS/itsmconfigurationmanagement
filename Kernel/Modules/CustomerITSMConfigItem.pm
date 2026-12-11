@@ -593,6 +593,13 @@ sub Run {
 
             my $StartHit = $ParamObject->GetParam( Param => 'StartHit' ) || 1;
 
+            @ViewableConfigItems = $ConfigItemObject->ConfigItemSearch(
+                %{ $Filters{$Filter}->{Search} },
+                %ColumnFilter,
+                Limit  => $StartHit + $PageShown - 1,
+                Result => 'ARRAY',
+            );
+
             %PageNav = $LayoutObject->PageNavBar(
                 Limit     => 10000,
                 StartHit  => $StartHit,
@@ -601,13 +608,6 @@ sub Run {
                 Action    => 'Action=CustomerITSMConfigItem',
                 Link      => $LinkPage,
                 IDPrefix  => 'CustomerITSMConfigItem',
-            );
-
-            @ViewableConfigItems = $ConfigItemObject->ConfigItemSearch(
-                %{ $Filters{$Filter}->{Search} },
-                %ColumnFilter,
-                Limit  => $StartHit + $PageShown - 1,
-                Result => 'ARRAY',
             );
         }
 
