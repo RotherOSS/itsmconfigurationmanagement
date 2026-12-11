@@ -2,7 +2,7 @@
 # OTOBO is a web-based ticketing system for service organisations.
 # --
 # Copyright (C) 2001-2020 OTRS AG, https://otrs.com/
-# Copyright (C) 2019-2025 Rother OSS GmbH, https://otobo.io/
+# Copyright (C) 2019-2026 Rother OSS GmbH, https://otobo.io/
 # --
 # This program is free software: you can redistribute it and/or modify it under
 # the terms of the GNU General Public License as published by the Free Software
@@ -22,6 +22,7 @@ use utf8;
 use namespace::autoclean;
 
 # core modules
+use List::Util qw(none);
 
 # CPAN modules
 
@@ -31,20 +32,19 @@ use Kernel::System::VariableCheck qw(:all);
 
 our @ObjectDependencies = (
     'Kernel::Config',
+    'Kernel::Language',
+    'Kernel::Output::HTML::Layout',
     'Kernel::System::CustomerGroup',
     'Kernel::System::CustomerUser',
-    'Kernel::System::GeneralCatalog',
-    'Kernel::Language',
-    'Kernel::System::Log',
-    'Kernel::Output::HTML::Layout',
-    'Kernel::System::Group',
-    'Kernel::System::User',
-    'Kernel::System::JSON',
     'Kernel::System::DynamicField',
-    'Kernel::System::ITSMConfigItem::ColumnFilter',
     'Kernel::System::DynamicField::Backend',
+    'Kernel::System::GeneralCatalog',
+    'Kernel::System::Group',
     'Kernel::System::ITSMConfigItem',
-    'Kernel::System::Main',
+    'Kernel::System::ITSMConfigItem::ColumnFilter',
+    'Kernel::System::JSON',
+    'Kernel::System::Log',
+    'Kernel::System::User',
 );
 
 sub new {
@@ -139,10 +139,10 @@ sub new {
     }
 
     # always set config item number
-    if ( !grep { $_ eq 'Number' } $Self->{ColumnsEnabled}->@* ) {
+    if ( none { $_ eq 'Number' } $Self->{ColumnsEnabled}->@* ) {
         unshift $Self->{ColumnsEnabled}->@*, 'Number';
     }
-    if ( !grep { $_ eq 'Number' } $Self->{ColumnsAvailable}->@* ) {
+    if ( none { $_ eq 'Number' } $Self->{ColumnsAvailable}->@* ) {
         unshift $Self->{ColumnsAvailable}->@*, 'Number';
     }
 
@@ -1485,7 +1485,9 @@ sub _GetColumnValues {
         DYNAMICFIELD:
         for my $DynamicFieldConfig ( @{ $Self->{DynamicField} } ) {
             next DYNAMICFIELD if !IsHashRefWithData($DynamicFieldConfig);
+
             my $FieldName = 'DynamicField_' . $DynamicFieldConfig->{Name};
+
             next DYNAMICFIELD if $FieldName ne $HeaderColumn;
 
             # get dynamic field backend object
@@ -1494,7 +1496,9 @@ sub _GetColumnValues {
                 DynamicFieldConfig => $DynamicFieldConfig,
                 Behavior           => 'IsFiltrable',
             );
+
             next DYNAMICFIELD if !$IsFiltrable;
+
             $Self->{ValidFiltrableColumns}->{$HeaderColumn} = $IsFiltrable;
             if ( IsArrayRefWithData($ConfigItemIDs) ) {
 
@@ -1585,14 +1589,14 @@ sub FilterContent {
     # apply restrictions for customer permission conditions
     if ( $HeaderColumn eq 'Class' && $Param{Filters}->{ $Param{Filter} }{Search}{Classes}->@* ) {
         for my $FilterValue ( keys $ColumnValues->{$HeaderColumn}->%* ) {
-            if ( !grep { $ColumnValues->{$HeaderColumn}{$FilterValue} eq $_ } $Param{Filters}->{ $Param{Filter} }{Search}{Classes}->@* ) {
+            if ( none { $ColumnValues->{$HeaderColumn}{$FilterValue} eq $_ } $Param{Filters}->{ $Param{Filter} }{Search}{Classes}->@* ) {
                 delete $ColumnValues->{$HeaderColumn}{$FilterValue};
             }
         }
     }
     if ( $HeaderColumn eq 'DeplState' && $Param{Filters}->{ $Param{Filter} }{Search}{DeplStates}->@* ) {
         for my $FilterValue ( keys $ColumnValues->{$HeaderColumn}->%* ) {
-            if ( !grep { $ColumnValues->{$HeaderColumn}{$FilterValue} eq $_ } $Param{Filters}->{ $Param{Filter} }{Search}{DeplStates}->@* ) {
+            if ( none { $ColumnValues->{$HeaderColumn}{$FilterValue} eq $_ } $Param{Filters}->{ $Param{Filter} }{Search}{DeplStates}->@* ) {
                 delete $ColumnValues->{$HeaderColumn}{$FilterValue};
             }
         }
