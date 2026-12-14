@@ -41,6 +41,7 @@
                 <form action="[% Env("CGIHandle") %]" method="post" id="SearchForm">
                     <input type="hidden" name="Action" value="[% Env("Action") %]"/>
                     <input type="hidden" name="Subaction" value="SearchAction"/>
+                    <input type="hidden" name="FormID" value="[% Data.FormID | html %]"/>
                     <input type="hidden" name="SearchDialog" value='1'>
                     <input type="hidden" name="EmptySearch" value="[% Data.EmptySearch | html %]" id="EmptySearch"/>
                     <fieldset class="ModularForm">

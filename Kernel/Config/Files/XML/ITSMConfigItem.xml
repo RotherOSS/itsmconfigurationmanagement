@@ -2858,6 +2858,27 @@
             </Item>
         </Value>
     </Setting>
+    <Setting Name="PublicFrontend::Module###AgentReferenceSearch" Required="0" Valid="1">
+        <Description Translatable="1">Frontend module registration for the public interface.</Description>
+        <Navigation>Frontend::Public::ModuleRegistration</Navigation>
+        <Value>
+            <Item ValueType="FrontendRegistration">
+                <Hash>
+                    <Item Key="Group">
+                        <Array>
+                        </Array>
+                    </Item>
+                    <Item Key="GroupRo">
+                        <Array>
+                        </Array>
+                    </Item>
+                    <Item Key="Description" Translatable="1">Public reference dynamic field with data search.</Item>
+                    <Item Key="Title" Translatable="1">Public Reference Dynamic Field With Data Search</Item>
+                    <Item Key="NavBarName">Ticket</Item>
+                </Hash>
+            </Item>
+        </Value>
+    </Setting>
     <Setting Name="ITSMConfigItem::Frontend::PublicOverview###Small" Required="0" Valid="1">
         <Description Translatable="1">Defines an overview module to show the small view of a configuration item list.</Description>
         <Navigation>Frontend::Public::View::ConfigItemOverview</Navigation>
@@ -3310,6 +3331,32 @@
     </Setting>
 
     <Setting Name="AutoComplete::Public###Default" Required="0" Valid="1">
+        <Description Translatable="1">Defines the config options for the autocompletion feature.</Description>
+        <Navigation>Frontend::Public</Navigation>
+        <Value>
+            <Hash>
+                <Item Key="AutoCompleteActive">1</Item>
+                <Item Key="MinQueryLength">2</Item>
+                <Item Key="QueryDelay">100</Item>
+                <Item Key="MaxResultsDisplayed">20</Item>
+                <Item Key="ButtonText" Translatable="1">Search</Item>
+            </Hash>
+        </Value>
+    </Setting>
+    <Setting Name="AutoComplete::Public###DynamicFieldDBSearch" Required="1" Valid="1">
+        <Description Translatable="1">Defines the config options for the autocompletion feature.</Description>
+        <Navigation>Frontend::Public</Navigation>
+        <Value>
+            <Hash>
+                <Item Key="AutoCompleteActive">1</Item>
+                <Item Key="MinQueryLength">2</Item>
+                <Item Key="QueryDelay">100</Item>
+                <Item Key="MaxResultsDisplayed">20</Item>
+                <Item Key="ButtonText" Translatable="1">Search</Item>
+            </Hash>
+        </Value>
+    </Setting>
+    <Setting Name="AutoComplete::Public###DynamicFieldReference" Required="1" Valid="1">
         <Description Translatable="1">Defines the config options for the autocompletion feature.</Description>
         <Navigation>Frontend::Public</Navigation>
         <Value>

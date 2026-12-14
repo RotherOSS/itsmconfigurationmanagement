@@ -36,6 +36,12 @@ sub new {
     # allocate new hash for object
     my $Self = {%Param};
 
+    # get form id
+    $Self->{FormID} = $Kernel::OM->Get('Kernel::System::Web::FormCache')->PrepareFormID(
+        ParamObject  => $Kernel::OM->Get('Kernel::System::Web::Request'),
+        LayoutObject => $Kernel::OM->Get('Kernel::Output::HTML::Layout'),
+    );
+
     # clear any active login to enforce security
     delete $Self->{UserID};
 
@@ -54,6 +60,7 @@ sub Run {
     my $BackendObject        = $Kernel::OM->Get('Kernel::System::DynamicField::Backend');
     my $ConfigObject         = $Kernel::OM->Get('Kernel::Config');
     my $ConfigItemObject     = $Kernel::OM->Get('Kernel::System::ITSMConfigItem');
+    my $DynamicFieldObject   = $Kernel::OM->Get('Kernel::System::DynamicField');
     my $GeneralCatalogObject = $Kernel::OM->Get('Kernel::System::GeneralCatalog');
     my $LayoutObject         = $Kernel::OM->Get('Kernel::Output::HTML::Layout');
     my $ParamObject          = $Kernel::OM->Get('Kernel::System::Web::Request');
@@ -65,6 +72,51 @@ sub Run {
         Valid       => 1,
         ObjectType  => ['ITSMConfigItem'],
         FieldFilter => $Config->{DynamicField},
+    );
+
+    my @SetInnerFields;
+    DYNAMICFIELD:
+    for my $DynamicFieldConfig ( @{ $Self->{DynamicField} } ) {
+
+        next DYNAMICFIELD unless IsHashRefWithData($DynamicFieldConfig);
+        next DYNAMICFIELD unless $DynamicFieldConfig->{FieldType} eq 'Set';
+        next DYNAMICFIELD unless IsArrayRefWithData( $DynamicFieldConfig->{Config}{Include} );
+
+        # fetch the list of included dynamic field names to get the configs
+        my $SetInnerFieldNames = $DynamicFieldObject->DynamicFieldListMask(
+            Content => $DynamicFieldConfig->{Config}{Include},
+        );
+
+        if ( IsArrayRefWithData($SetInnerFieldNames) ) {
+            my $InnerFieldConfigs = $DynamicFieldObject->DynamicFieldListGet(
+                Valid       => 1,
+                FieldFilter => { map { ( $_ => 1 ) } $SetInnerFieldNames->@* },
+            );
+
+            if ( IsArrayRefWithData($InnerFieldConfigs) ) {
+                for my $InnerFieldConfigRef ( $InnerFieldConfigs->@* ) {
+
+                    # necessary to not overwrite cached data of field config by altering the reference
+                    my %InnerFieldConfig = $InnerFieldConfigRef->%*;
+
+                    $InnerFieldConfig{Label} = $LayoutObject->{LanguageObject}->Translate( $DynamicFieldConfig->{Label} ) . '::'
+                        . $LayoutObject->{LanguageObject}->Translate( $InnerFieldConfig{Label} );
+                    push @SetInnerFields, \%InnerFieldConfig;
+
+                }
+            }
+        }
+    }
+
+    push @{ $Self->{DynamicField} }, @SetInnerFields;
+
+    # populate all configured dynamic fields as ACL-visible
+    my %Visibility = map { ( "DynamicField_$_->{Name}" => 1 ) } $Self->{DynamicField}->@*;
+    $Kernel::OM->Get('Kernel::System::Cache')->Set(
+        Type  => 'HiddenFields',
+        Key   => $Self->{FormID},
+        Value => {%Visibility},
+        TTL   => 60 * 20,           # 20 min
     );
 
     # build NavigationBar & to get the output faster!
@@ -131,6 +183,15 @@ sub Run {
 
     my %PageNav;
     if ( $Self->{Subaction} eq 'SearchAction' ) {
+
+        # delete hidden fields cache
+        $Kernel::OM->Get('Kernel::System::Cache')->Delete(
+            Type => 'HiddenFields',
+            Key  => $Self->{FormID},
+        );
+
+        # remove all form data
+        $Kernel::OM->Get('Kernel::System::Web::FormCache')->FormIDRemove( FormID => $Self->{FormID} );
 
         my $SortBy = $ParamObject->GetParam( Param => 'SortBy' )
             || $Config->{'SortBy::Default'}
@@ -558,6 +619,9 @@ sub Run {
 
         $LayoutObject->Block(
             Name => 'SearchForm',
+            Data => {
+                FormID => $Self->{FormID},
+            }
         );
 
         my %Defaults;
