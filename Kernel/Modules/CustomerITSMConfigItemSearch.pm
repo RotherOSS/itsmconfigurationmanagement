@@ -37,6 +37,12 @@ sub new {
     my $Self = {%Param};
     bless( $Self, $Type );
 
+    # get form id
+    $Self->{FormID} = $Kernel::OM->Get('Kernel::System::Web::FormCache')->PrepareFormID(
+        ParamObject  => $Kernel::OM->Get('Kernel::System::Web::Request'),
+        LayoutObject => $Kernel::OM->Get('Kernel::Output::HTML::Layout'),
+    );
+
     return $Self;
 }
 
@@ -104,6 +110,15 @@ sub Run {
     }
 
     push @{ $Self->{DynamicField} }, @SetInnerFields;
+
+    # populate all configured dynamic fields as ACL-visible
+    my %Visibility = map { ( "DynamicField_$_->{Name}" => 1 ) } $Self->{DynamicField}->@*;
+    $Kernel::OM->Get('Kernel::System::Cache')->Set(
+        Type  => 'HiddenFields',
+        Key   => $Self->{FormID},
+        Value => {%Visibility},
+        TTL   => 60 * 20,           # 20 min
+    );
 
     # build NavigationBar & to get the output faster!
     my $Refresh = '';
@@ -198,6 +213,15 @@ sub Run {
 
     my %PageNav;
     if ( $Self->{Subaction} eq 'SearchAction' ) {
+
+        # delete hidden fields cache
+        $Kernel::OM->Get('Kernel::System::Cache')->Delete(
+            Type => 'HiddenFields',
+            Key  => $Self->{FormID},
+        );
+
+        # remove all form data
+        $Kernel::OM->Get('Kernel::System::Web::FormCache')->FormIDRemove( FormID => $Self->{FormID} );
 
         my $SortBy = $ParamObject->GetParam( Param => 'SortBy' )
             || $Config->{'SortBy::Default'}
@@ -523,7 +547,7 @@ sub Run {
             Limit     => 10000,
             StartHit  => $StartHit,
             PageShown => $PageShown,
-            AllHits   => scalar @OriginalViewableConfigItems,
+            AllHits   => scalar @ViewableConfigItems,
             Action    => 'Action=CustomerITSMConfigItemSearch',
             Link      => $LinkPage,
             IDPrefix  => 'CustomerITSMConfigItemSearch',
@@ -613,6 +637,9 @@ sub Run {
 
         $LayoutObject->Block(
             Name => 'SearchForm',
+            Data => {
+                FormID => $Self->{FormID},
+            },
         );
 
         my %Defaults;

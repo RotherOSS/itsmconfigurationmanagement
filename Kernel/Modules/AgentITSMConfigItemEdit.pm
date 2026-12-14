@@ -1049,23 +1049,23 @@ sub Run {
     }
     else {
 
-        # pre-filling cache for reference field - necessary for ACL calculation of lens fields
-        DYNAMICFIELDCONFIG:
-        for my $DynamicFieldConfig ( $DynamicFieldList->@* ) {
-            next DYNAMICFIELDCONFIG unless IsHashRefWithData($DynamicFieldConfig);
+        # validate values and set form cache for reference fields
+        DYNAMICFIELD:
+        for my $DynamicFieldConfig ( values $Self->{DynamicField}->%* ) {
+            next DYNAMICFIELD unless IsHashRefWithData($DynamicFieldConfig);
+            next DYNAMICFIELD unless $GetParam{DynamicField}{"DynamicField_$DynamicFieldConfig->{Name}"};
 
-            my $IsReferenceField = $DynamicFieldBackendObject->HasBehavior(
-                Behavior           => 'IsReferenceField',
+            $GetParam{DynamicField}{"DynamicField_$DynamicFieldConfig->{Name}"} = $DynamicFieldBackendObject->FormCacheInitialize(
                 DynamicFieldConfig => $DynamicFieldConfig,
-            );
-
-            next DYNAMICFIELDCONFIG unless $IsReferenceField;
-
-            $Kernel::OM->Get('Kernel::System::Web::FormCache')->SetFormData(
-                LayoutObject => $LayoutObject,
-                FormID       => $Self->{FormID},
-                Key          => 'PossibleValues_DynamicField_' . $DynamicFieldConfig->{Name},
-                Value        => $GetParam{DynamicField}{"DynamicField_$DynamicFieldConfig->{Name}"},
+                FormID             => $Self->{FormID},
+                ParamObject        => $ParamObject,
+                LayoutObject       => $LayoutObject,
+                Value              => $GetParam{DynamicField}{"DynamicField_$DynamicFieldConfig->{Name}"},
+                Object             => {
+                    %GetParam,
+                    $GetParam{DynamicField}->%*,
+                },
+                UserID => $Self->{UserID},
             );
         }
 

@@ -22,6 +22,7 @@ use utf8;
 use namespace::autoclean;
 
 # core modules
+use List::Util qw(none);
 
 # CPAN modules
 
@@ -31,20 +32,19 @@ use Kernel::System::VariableCheck qw(:all);
 
 our @ObjectDependencies = (
     'Kernel::Config',
+    'Kernel::Language',
+    'Kernel::Output::HTML::Layout',
     'Kernel::System::CustomerGroup',
     'Kernel::System::CustomerUser',
-    'Kernel::System::GeneralCatalog',
-    'Kernel::Language',
-    'Kernel::System::Log',
-    'Kernel::Output::HTML::Layout',
-    'Kernel::System::Group',
-    'Kernel::System::User',
-    'Kernel::System::JSON',
     'Kernel::System::DynamicField',
-    'Kernel::System::ITSMConfigItem::ColumnFilter',
     'Kernel::System::DynamicField::Backend',
+    'Kernel::System::GeneralCatalog',
+    'Kernel::System::Group',
     'Kernel::System::ITSMConfigItem',
-    'Kernel::System::Main',
+    'Kernel::System::ITSMConfigItem::ColumnFilter',
+    'Kernel::System::JSON',
+    'Kernel::System::Log',
+    'Kernel::System::User',
 );
 
 sub new {
@@ -139,10 +139,10 @@ sub new {
     }
 
     # always set config item number
-    if ( !grep { $_ eq 'Number' } $Self->{ColumnsEnabled}->@* ) {
+    if ( none { $_ eq 'Number' } $Self->{ColumnsEnabled}->@* ) {
         unshift $Self->{ColumnsEnabled}->@*, 'Number';
     }
-    if ( !grep { $_ eq 'Number' } $Self->{ColumnsAvailable}->@* ) {
+    if ( none { $_ eq 'Number' } $Self->{ColumnsAvailable}->@* ) {
         unshift $Self->{ColumnsAvailable}->@*, 'Number';
     }
 
@@ -501,6 +501,7 @@ sub Run {
     }
 
     # check if columnsenabled is a filled array reference
+    my %ColumnValues;
     if ( IsArrayRefWithData( $Self->{ColumnsEnabled} ) ) {
 
         # check if column is really filterable
@@ -508,12 +509,12 @@ sub Run {
         for my $ColumnName ( @{ $Self->{ColumnsEnabled} } ) {
             next COLUMNNAME if !$Self->{AvailableFiltrableColumns}->{$ColumnName};
             $Self->{ValidFiltrableColumns}->{$ColumnName} = 1;
+            $ColumnValues{$ColumnName} = $Self->_GetColumnValues(
+                OriginalConfigItemIDs => $Param{OriginalConfigItemIDs},
+                HeaderColumn          => $ColumnName,
+            );
         }
     }
-
-    my $ColumnValues = $Self->_GetColumnValues(
-        OriginalConfigItemIDs => $Param{OriginalConfigItemIDs},
-    );
 
     # send data to JS
     $LayoutObject->AddJSData(
@@ -661,7 +662,7 @@ sub Run {
                     my $ColumnFilterHTML = $Self->_InitialColumnFilter(
                         ColumnName    => $Column,
                         Label         => $Column,
-                        ColumnValues  => $ColumnValues->{$Column},
+                        ColumnValues  => $ColumnValues{$Column},
                         SelectedValue => $Param{GetColumnFilter}->{$Column} || '',
                     );
 
@@ -687,7 +688,7 @@ sub Run {
                     my $ColumnFilterHTML = $Self->_InitialColumnFilter(
                         ColumnName    => $Column,
                         Label         => $Column,
-                        ColumnValues  => $ColumnValues->{$Column},
+                        ColumnValues  => $ColumnValues{$Column},
                         SelectedValue => $Param{GetColumnFilter}->{$Column} || '',
                     );
 
@@ -812,7 +813,7 @@ sub Run {
                     my $ColumnFilterHTML = $Self->_InitialColumnFilter(
                         ColumnName    => $Column,
                         Label         => $Column,
-                        ColumnValues  => $ColumnValues->{$Column},
+                        ColumnValues  => $ColumnValues{$Column},
                         SelectedValue => $Param{GetColumnFilter}->{$Column} || '',
                     );
 
@@ -838,7 +839,7 @@ sub Run {
                     my $ColumnFilterHTML = $Self->_InitialColumnFilter(
                         ColumnName    => $Column,
                         Label         => $Column,
-                        ColumnValues  => $ColumnValues->{$Column},
+                        ColumnValues  => $ColumnValues{$Column},
                         SelectedValue => $Param{GetColumnFilter}->{$Column} || '',
                     );
                     $LayoutObject->Block(
@@ -959,7 +960,7 @@ sub Run {
                         my $ColumnFilterHTML = $Self->_InitialColumnFilter(
                             ColumnName    => $DynamicFieldName,
                             Label         => $Label,
-                            ColumnValues  => $ColumnValues->{$DynamicFieldName},
+                            ColumnValues  => $ColumnValues{$DynamicFieldName},
                             SelectedValue => $Param{GetColumnFilter}->{$DynamicFieldName} || '',
                         );
 
@@ -1005,7 +1006,7 @@ sub Run {
                         my $ColumnFilterHTML = $Self->_InitialColumnFilter(
                             ColumnName    => $DynamicFieldName,
                             Label         => $Label,
-                            ColumnValues  => $ColumnValues->{$DynamicFieldName},
+                            ColumnValues  => $ColumnValues{$DynamicFieldName},
                             SelectedValue => $Param{GetColumnFilter}->{$DynamicFieldName} || '',
                         );
 
@@ -1057,7 +1058,7 @@ sub Run {
                         my $ColumnFilterHTML = $Self->_InitialColumnFilter(
                             ColumnName    => $DynamicFieldName,
                             Label         => $Label,
-                            ColumnValues  => $ColumnValues->{$DynamicFieldName},
+                            ColumnValues  => $ColumnValues{$DynamicFieldName},
                             SelectedValue => $Param{GetColumnFilter}->{$DynamicFieldName} || '',
                         );
 
@@ -1098,7 +1099,7 @@ sub Run {
                         my $ColumnFilterHTML = $Self->_InitialColumnFilter(
                             ColumnName    => $DynamicFieldName,
                             Label         => $Label,
-                            ColumnValues  => $ColumnValues->{$DynamicFieldName},
+                            ColumnValues  => $ColumnValues{$DynamicFieldName},
                             SelectedValue => $Param{GetColumnFilter}->{$DynamicFieldName} || '',
                         );
 
@@ -1475,16 +1476,18 @@ sub _GetColumnValues {
     if ( $HeaderColumn !~ m/^DynamicField_/ ) {
         my $FunctionName = $HeaderColumn . 'FilterValuesGet';
         $ColumnFilterValues{$HeaderColumn} = $Kernel::OM->Get('Kernel::System::ITSMConfigItem::ColumnFilter')->$FunctionName(
-            ConfigItemIDs => $ConfigItemIDs,
-            HeaderColumn  => $HeaderColumn,
-            UserID        => $Self->{UserID},
+            ITSMConfigItemIDs => $ConfigItemIDs,
+            HeaderColumn      => $HeaderColumn,
+            UserID            => $Self->{UserID},
         );
     }
     else {
         DYNAMICFIELD:
         for my $DynamicFieldConfig ( @{ $Self->{DynamicField} } ) {
             next DYNAMICFIELD if !IsHashRefWithData($DynamicFieldConfig);
+
             my $FieldName = 'DynamicField_' . $DynamicFieldConfig->{Name};
+
             next DYNAMICFIELD if $FieldName ne $HeaderColumn;
 
             # get dynamic field backend object
@@ -1493,7 +1496,9 @@ sub _GetColumnValues {
                 DynamicFieldConfig => $DynamicFieldConfig,
                 Behavior           => 'IsFiltrable',
             );
+
             next DYNAMICFIELD if !$IsFiltrable;
+
             $Self->{ValidFiltrableColumns}->{$HeaderColumn} = $IsFiltrable;
             if ( IsArrayRefWithData($ConfigItemIDs) ) {
 
@@ -1584,14 +1589,14 @@ sub FilterContent {
     # apply restrictions for customer permission conditions
     if ( $HeaderColumn eq 'Class' && $Param{Filters}->{ $Param{Filter} }{Search}{Classes}->@* ) {
         for my $FilterValue ( keys $ColumnValues->{$HeaderColumn}->%* ) {
-            if ( !grep { $ColumnValues->{$HeaderColumn}{$FilterValue} eq $_ } $Param{Filters}->{ $Param{Filter} }{Search}{Classes}->@* ) {
+            if ( none { $ColumnValues->{$HeaderColumn}{$FilterValue} eq $_ } $Param{Filters}->{ $Param{Filter} }{Search}{Classes}->@* ) {
                 delete $ColumnValues->{$HeaderColumn}{$FilterValue};
             }
         }
     }
     if ( $HeaderColumn eq 'DeplState' && $Param{Filters}->{ $Param{Filter} }{Search}{DeplStates}->@* ) {
         for my $FilterValue ( keys $ColumnValues->{$HeaderColumn}->%* ) {
-            if ( !grep { $ColumnValues->{$HeaderColumn}{$FilterValue} eq $_ } $Param{Filters}->{ $Param{Filter} }{Search}{DeplStates}->@* ) {
+            if ( none { $ColumnValues->{$HeaderColumn}{$FilterValue} eq $_ } $Param{Filters}->{ $Param{Filter} }{Search}{DeplStates}->@* ) {
                 delete $ColumnValues->{$HeaderColumn}{$FilterValue};
             }
         }

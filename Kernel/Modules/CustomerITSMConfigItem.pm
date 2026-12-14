@@ -227,6 +227,7 @@ sub Run {
         PERMCONF:
         for my $ConfigIdentifier ( sort keys $PermissionConditionsConfig->%* ) {
             my $PermissionConditionConfig = $PermissionConditionsConfig->{$ConfigIdentifier};
+
             next PERMCONF unless IsHashRefWithData($PermissionConditionConfig);
 
             # check for group permission
@@ -273,6 +274,23 @@ sub Run {
                         $DFSearchParams{"DynamicField_$FieldName"} = {
                             Equals => $PermissionConditionConfig->{DynamicFieldValues}{$FieldName},
                         };
+
+                        # restrict column filter as well
+                        next DYNAMICFIELD unless $ColumnFilter{"DynamicField_$FieldName"};
+
+                        if ( ref $ColumnFilter{"DynamicField_$FieldName"} eq 'ARRAY' ) {
+                            if ( any { $_ eq $PermissionConditionConfig->{DynamicFieldValues}{$FieldName} } $ColumnFilter{"DynamicField_$FieldName"}->@* ) {
+                                $ColumnFilter{"DynamicField_$FieldName"} = [ $PermissionConditionConfig->{DynamicFieldValues}{$FieldName} ];
+                            }
+                            else {
+                                $ColumnFilter{"DynamicField_$FieldName"} = '';
+                            }
+                        }
+                        else {
+                            if ( $ColumnFilter{"DynamicField_$FieldName"} ne $PermissionConditionConfig->{DynamicFieldValues}{$FieldName} ) {
+                                $ColumnFilter{"DynamicField_$FieldName"} = '';
+                            }
+                        }
                     }
                     elsif ( $PermissionConditionConfig->{DynamicFieldValues}{$FieldName} eq '' ) {
                         $DFSearchParams{"DynamicField_$FieldName"} = {
@@ -282,21 +300,104 @@ sub Run {
                 }
             }
 
+            # unify names and ids for deployment state, incident state and class
+            my @RestrictedClassNames;
+
+            if ( IsArrayRefWithData( $PermissionConditionConfig->{Classes} ) ) {
+                if ( IsArrayRefWithData( $ColumnFilter{ClassIDs} ) ) {
+                    my @RestrictedClassIDs;
+                    my %ClassNameToID          = reverse $ClassList->%*;
+                    my %PermittedClassNameToID = map { ( $_ => $ClassNameToID{$_} ) } $PermissionConditionConfig->{Classes}->@*;
+                    for my $CurrentClassID ( $ColumnFilter{ClassIDs}->@* ) {
+                        if ( $PermittedClassNameToID{ $ClassList->{$CurrentClassID} } ) {
+                            push @RestrictedClassNames, $ClassList->{$CurrentClassID};
+                            push @RestrictedClassIDs,   $CurrentClassID;
+                        }
+                    }
+
+                    if (@RestrictedClassIDs) {
+                        $ColumnFilter{ClassIDs} = \@RestrictedClassIDs;
+                    }
+                }
+                else {
+                    @RestrictedClassNames = $PermissionConditionConfig->{Classes}->@*;
+                }
+            }
+            my @RestrictedDeplStateNames;
+            if ( IsArrayRefWithData( $PermissionConditionConfig->{DeploymentStates} ) ) {
+                if ( IsArrayRefWithData( $ColumnFilter{DeplStateIDs} ) ) {
+                    my @RestrictedDeplStateIDs;
+                    my %DeplStateNameToID          = reverse $DeplStateList->%*;
+                    my %PermittedDeplStateNameToID = map { ( $_ => $DeplStateNameToID{$_} ) } $PermissionConditionConfig->{DeploymentStates}->@*;
+                    for my $CurrentDeplStateID ( $ColumnFilter{DeplStateIDs}->@* ) {
+                        if ( $PermittedDeplStateNameToID{ $DeplStateList->{$CurrentDeplStateID} } ) {
+                            push @RestrictedDeplStateNames, $DeplStateList->{$CurrentDeplStateID};
+                            push @RestrictedDeplStateIDs,   $CurrentDeplStateID;
+                        }
+                    }
+
+                    if (@RestrictedDeplStateIDs) {
+                        $ColumnFilter{DeplStateIDs} = \@RestrictedDeplStateIDs;
+                    }
+                }
+                else {
+                    @RestrictedDeplStateNames = $PermissionConditionConfig->{DeploymentStates}->@*;
+                }
+            }
+
             my %PermissionConditionSearchParams;
             if ( $PermissionConditionConfig->{CustomerCompanyDynamicField} ) {
                 $PermissionConditionSearchParams{"DynamicField_$PermissionConditionConfig->{CustomerCompanyDynamicField}"} = {
                     Equals => $Self->{UserCustomerID},
                 };
+
+                # restrict column filter as well
+                if ( ref $ColumnFilter{"DynamicField_$PermissionConditionConfig->{CustomerCompanyDynamicField}"} eq 'ARRAY' ) {
+                    if ( any { $_ eq $Self->{UserCustomerID} } $ColumnFilter{"DynamicField_$PermissionConditionConfig->{CustomerCompanyDynamicField}"}->@* ) {
+                        $ColumnFilter{"DynamicField_$PermissionConditionConfig->{CustomerCompanyDynamicField}"} = [ $Self->{UserCustomerID} ];
+                    }
+                    else {
+                        $ColumnFilter{"DynamicField_$PermissionConditionConfig->{CustomerCompanyDynamicField}"} = '';
+                    }
+                }
+                else {
+                    if (
+                        $ColumnFilter{"DynamicField_$PermissionConditionConfig->{CustomerCompanyDynamicField}"}
+                        && $ColumnFilter{"DynamicField_$PermissionConditionConfig->{CustomerCompanyDynamicField}"} ne $Self->{UserCustomerID}
+                        )
+                    {
+                        $ColumnFilter{"DynamicField_$PermissionConditionConfig->{CustomerCompanyDynamicField}"} = '';
+                    }
+                }
             }
             if ( $PermissionConditionConfig->{CustomerUserDynamicField} ) {
                 $PermissionConditionSearchParams{"DynamicField_$PermissionConditionConfig->{CustomerUserDynamicField}"} = {
                     Equals => $Self->{UserID},
                 };
+
+                # restrict column filter as well
+                if ( ref $ColumnFilter{"DynamicField_$PermissionConditionConfig->{CustomerUserDynamicField}"} eq 'ARRAY' ) {
+                    if ( any { $_ eq $Self->{UserID} } $ColumnFilter{"DynamicField_$PermissionConditionConfig->{CustomerUserDynamicField}"}->@* ) {
+                        $ColumnFilter{"DynamicField_$PermissionConditionConfig->{CustomerUserDynamicField}"} = [ $Self->{UserID} ];
+                    }
+                    else {
+                        $ColumnFilter{"DynamicField_$PermissionConditionConfig->{CustomerUserDynamicField}"} = '';
+                    }
+                }
+                else {
+                    if (
+                        $ColumnFilter{"DynamicField_$PermissionConditionConfig->{CustomerUserDynamicField}"}
+                        && $ColumnFilter{"DynamicField_$PermissionConditionConfig->{CustomerUserDynamicField}"} ne $Self->{UserID}
+                        )
+                    {
+                        $ColumnFilter{"DynamicField_$PermissionConditionConfig->{CustomerUserDynamicField}"} = '';
+                    }
+                }
             }
 
             my %FilterSearch = (
-                Classes    => $PermissionConditionConfig->{Classes},
-                DeplStates => $PermissionConditionConfig->{DeploymentStates},
+                Classes    => \@RestrictedClassNames,
+                DeplStates => \@RestrictedDeplStateNames,
                 %DFSearchParams,
                 %PermissionConditionSearchParams,
                 %Sort,
@@ -487,12 +588,18 @@ sub Run {
         {
             @OriginalViewableConfigItems = $ConfigItemObject->ConfigItemSearch(
                 %{ $Filters{$Filter}->{Search} },
-                %ColumnFilter,
                 Limit  => $Limit,
                 Result => 'ARRAY',
             );
 
             my $StartHit = $ParamObject->GetParam( Param => 'StartHit' ) || 1;
+
+            @ViewableConfigItems = $ConfigItemObject->ConfigItemSearch(
+                %{ $Filters{$Filter}->{Search} },
+                %ColumnFilter,
+                Limit  => $StartHit + $PageShown - 1,
+                Result => 'ARRAY',
+            );
 
             %PageNav = $LayoutObject->PageNavBar(
                 Limit     => 10000,
@@ -502,13 +609,6 @@ sub Run {
                 Action    => 'Action=CustomerITSMConfigItem',
                 Link      => $LinkPage,
                 IDPrefix  => 'CustomerITSMConfigItem',
-            );
-
-            @ViewableConfigItems = $ConfigItemObject->ConfigItemSearch(
-                %{ $Filters{$Filter}->{Search} },
-                %ColumnFilter,
-                Limit  => $StartHit + $PageShown - 1,
-                Result => 'ARRAY',
             );
         }
 

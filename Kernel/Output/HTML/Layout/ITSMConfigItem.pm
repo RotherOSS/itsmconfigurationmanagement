@@ -428,9 +428,15 @@ sub ITSMConfigItemListShow {
     my $StartHit = $Kernel::OM->Get('Kernel::System::Web::Request')->GetParam( Param => 'StartHit' ) || 1;
 
     # get personal page shown count
+    my $PageShown;
     my $PageShownPreferencesKey = 'UserConfigItemOverview' . $View . 'PageShown';
-    my $PageShown               = $Self->{$PageShownPreferencesKey} || 10;
-    my $Group                   = 'ConfigItemOverview' . $View . 'PageShown';
+    if ( $Param{Frontend} eq 'Agent' ) {
+        $PageShown = $Self->{$PageShownPreferencesKey} || 10;
+    }
+    else {
+        $PageShown = $Backends->{$View} ? $Backends->{$View}->{PageShown} : 10;
+    }
+    my $Group = 'ConfigItemOverview' . $View . 'PageShown';
 
     # get data selection
     my %Data;
