@@ -2292,6 +2292,7 @@
                 <Item Key="ITSMConfigItem::Frontend::AgentITSMConfigItemSearch###DynamicField">AgentITSMConfigItemSearch</Item>
                 <Item Key="ITSMConfigItem::Frontend::AgentITSMConfigItemZoom###DynamicField">AgentITSMConfigItemZoom</Item>
                 <Item Key="ITSMConfigItem::Frontend::CustomerITSMConfigItemSearch###DynamicField">CustomerITSMConfigItemSearch</Item>
+                <Item Key="ITSMConfigItem::Frontend::PublicITSMConfigItemSearch###DynamicField">PublicITSMConfigItemSearch</Item>
             </Hash>
         </Value>
     </Setting>
